@@ -106,6 +106,14 @@
   .sign-name{font-weight:700;font-size:.82rem;letter-spacing:1px;margin-top:4px;}
   .seal{width:110px;height:110px;}
 
+  .inv-words{margin-top:14px;font-size:.95rem;color:#333;}
+  .inv-words strong{font-weight:700;}
+  .inv-note{margin-top:16px;font-size:.95rem;line-height:1.5;color:#333;}
+  .inv-note strong{font-weight:700;}
+  .inv-foot{margin-top:34px;text-align:center;color:var(--muted);font-size:.78rem;letter-spacing:.5px;}
+  .btn-wa{background:#25D366;color:#fff;}
+  .btn-wa:active{background:#1da851;}
+
   @page{ margin:1cm; size:A4; }
   @media print{
     body{background:#fff;}
@@ -113,6 +121,28 @@
     .card, .toolbar, h1, .sub, #formSection{display:none !important;}
     #invoiceSection{display:block !important;}
     .invoice{border:none;padding:0;}
+  }
+
+  /* ---------- Bigger, simpler UI (mobile / easy-to-read) ---------- */
+  body{font-size:17px;}
+  .wrap{padding:18px;}
+  h1{font-size:1.6rem;margin:10px 0 4px;}
+  .sub{font-size:1rem;margin-bottom:18px;}
+  .card{padding:20px;border-radius:14px;margin-bottom:18px;}
+  .card h2{font-size:1.15rem;margin-bottom:14px;}
+  label{font-size:.98rem;margin:14px 0 6px;}
+  input, textarea{font-size:1.1rem;padding:14px;border-radius:10px;}
+  textarea{min-height:80px;}
+  .addBtn{padding:15px;font-size:1rem;border-radius:10px;}
+  .total-preview{font-size:1.25rem;padding:16px 18px;border-radius:10px;}
+  .btn{padding:17px;font-size:1.1rem;border-radius:12px;min-height:56px;}
+  #generateBtn{font-size:1.25rem;}
+  .item{padding:14px;border-radius:12px;}
+  @media (max-width:520px){
+    .toolbar{flex-direction:column;}
+    .toolbar .btn{width:100%;}
+    .invoice{padding:24px 18px;}
+    .inv-title{font-size:1.55rem;}
   }
 </style>
 </head>
@@ -152,6 +182,12 @@
       <div class="total-preview"><span>Total</span><span id="totalPreview">₹ 0</span></div>
     </div>
 
+    <div class="card">
+      <h2>Note (optional)</h2>
+      <label for="invNote">Add a note, e.g. warranty terms. Leave blank to hide it on the invoice.</label>
+      <textarea id="invNote" placeholder="e.g. 6 months warranty on the sensor from the date of invoice."></textarea>
+    </div>
+
     <button type="button" class="btn btn-primary" style="width:100%;" id="generateBtn">Generate Invoice</button>
   </div>
 
@@ -159,6 +195,7 @@
     <div class="toolbar">
       <button type="button" class="btn btn-secondary" id="editBtn">← Edit details</button>
       <button type="button" class="btn btn-primary" id="printBtn">Save as PDF / Print</button>
+      <button type="button" class="btn btn-wa" id="waBtn">Share on WhatsApp</button>
     </div>
 
     <div class="invoice" id="invoiceOut">
@@ -188,6 +225,10 @@
         <tfoot><tr class="inv-total"><td>Total</td><td id="outTotal"></td></tr></tfoot>
       </table>
 
+      <div class="inv-words">Amount in words: <strong id="outWords"></strong></div>
+
+      <div class="inv-note" id="outNoteWrap" style="display:none;"><strong>Note:</strong> <span id="outNote"></span></div>
+
       <div class="pay-section">
         <div class="pay-details">
           <h3>PAYMENT DETAILS</h3>
@@ -201,6 +242,8 @@
           <div class="sign-name">Samir Dasani</div>
         </div>
       </div>
+
+      <div class="inv-foot" id="outTimestamp"></div>
     </div>
   </div>
 
@@ -209,6 +252,7 @@
 <script>
 (function(){
   const itemsWrap = document.getElementById('itemsWrap');
+  let lastInvoice = null;
   const fmt = n => '₹ ' + (isNaN(n) ? 0 : n).toLocaleString('en-IN');
 
   function makeItem(desc, amt, removable){
@@ -250,6 +294,29 @@
     return dd+'-'+m+'-'+y;
   }
 
+  function numToWords(amount){
+    let num = Math.round(amount || 0);
+    if(num === 0) return 'Rupees Zero Only';
+    const a = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+    const b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+    function two(n){ return n < 20 ? a[n] : b[Math.floor(n/10)] + (n%10 ? ' ' + a[n%10] : ''); }
+    function three(n){
+      let s = '';
+      if(n > 99){ s += a[Math.floor(n/100)] + ' Hundred'; n = n%100; if(n) s += ' '; }
+      if(n) s += two(n);
+      return s;
+    }
+    let s = '';
+    const crore = Math.floor(num/10000000); num %= 10000000;
+    const lakh = Math.floor(num/100000); num %= 100000;
+    const thousand = Math.floor(num/1000); num %= 1000;
+    if(crore) s += three(crore) + ' Crore ';
+    if(lakh) s += three(lakh) + ' Lakh ';
+    if(thousand) s += three(thousand) + ' Thousand ';
+    if(num) s += three(num);
+    return 'Rupees ' + s.trim() + ' Only';
+  }
+
   document.getElementById('generateBtn').addEventListener('click', function(){
     const invNo = document.getElementById('invNo').value.trim() || '—';
     const dateVal = fmtDate(document.getElementById('invDate').value);
@@ -282,6 +349,22 @@
     });
     document.getElementById('outTotal').textContent = total.toLocaleString('en-IN');
 
+    const words = numToWords(total);
+    document.getElementById('outWords').textContent = words;
+
+    const noteVal = document.getElementById('invNote').value.trim();
+    const noteWrap = document.getElementById('outNoteWrap');
+    if(noteVal){
+      document.getElementById('outNote').textContent = noteVal;
+      noteWrap.style.display = 'block';
+    } else {
+      noteWrap.style.display = 'none';
+    }
+
+    document.getElementById('outTimestamp').textContent = new Date().toLocaleString('en-IN');
+
+    lastInvoice = { invNo: invNo, name: billName, total: total, words: words };
+
     document.getElementById('formSection').style.display = 'none';
     document.getElementById('invoiceSection').classList.add('show');
     window.scrollTo(0,0);
@@ -295,13 +378,23 @@
 
   document.getElementById('printBtn').addEventListener('click', function(){
     const invNo = document.getElementById('outInvNo').textContent || document.getElementById('invNo').value || '621';
-    document.title = 'Invoice - ' + invNo;
+    document.title = invNo + ' - Invoice';
     window.print();
     // restore title after print dialog closes
     setTimeout(function(){ document.title = 'Invoice Generator — Samir Dasani'; }, 2000);
+  });
+
+  document.getElementById('waBtn').addEventListener('click', function(){
+    const inv = lastInvoice || {};
+    const invNo = inv.invNo || document.getElementById('outInvNo').textContent || '';
+    let msg = 'INVOICE #' + invNo + '\n';
+    if(inv.name) msg += 'Bill To: ' + inv.name + '\n';
+    msg += 'Total: Rs. ' + (inv.total != null ? inv.total.toLocaleString('en-IN') : '') + '\n';
+    if(inv.words) msg += '(' + inv.words + ')\n';
+    msg += '\nPayable to: Samir Dasani\nUPI: 9820339899\nICICI A/c 032401501054 (IFSC ICIC0006426)';
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
   });
 })();
 </script>
 </body>
 </html>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
