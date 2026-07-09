@@ -144,6 +144,56 @@
     .invoice{padding:24px 18px;}
     .inv-title{font-size:1.55rem;}
   }
+
+  /* ---------- Light gradients & polish ---------- */
+  body{
+    background:linear-gradient(160deg,#eef3ff 0%,#f6f1fb 42%,#eefaf4 100%);
+    background-attachment:fixed;
+    min-height:100vh;
+  }
+  h1{
+    background:linear-gradient(90deg,#1f3a93 0%,#5a3fc0 55%,#c0392b 100%);
+    -webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;color:transparent;
+    font-weight:800;
+  }
+  .card{
+    background:linear-gradient(180deg,#ffffff 0%,#fafbff 100%);
+    border:1px solid #e9eaf3;
+    box-shadow:0 6px 20px rgba(31,58,147,.06);
+  }
+  input, textarea{background:linear-gradient(180deg,#fbfcff,#f5f7fc);}
+  input:focus, textarea:focus{background:#fff;}
+  .addBtn{background:linear-gradient(180deg,#ffffff,#f3f5fb);}
+  .total-preview{
+    background:linear-gradient(135deg,#eaf0ff 0%,#eef7f0 100%);
+    border:1px solid #e2e8fb;
+  }
+  .btn-primary{
+    background:linear-gradient(135deg,#3157d6 0%,#1f3a93 100%);
+    box-shadow:0 6px 16px rgba(31,58,147,.28);
+  }
+  .btn-primary:active{background:linear-gradient(135deg,#28489f,#16306e);}
+  .btn-secondary{
+    background:linear-gradient(180deg,#ffffff,#f4f6fc);
+    box-shadow:0 4px 12px rgba(31,58,147,.10);
+  }
+  .btn-wa{
+    background:linear-gradient(135deg,#2ee06e 0%,#1da851 100%);
+    box-shadow:0 6px 16px rgba(37,211,102,.30);
+  }
+  .btn-wa:active{background:linear-gradient(135deg,#25c05f,#178a43);}
+  .invoice{box-shadow:0 10px 30px rgba(20,30,70,.08);}
+  .inv-title{
+    background:linear-gradient(90deg,#1f3a93,#c0392b);
+    -webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;color:transparent;
+  }
+  @media print{
+    body{background:#fff !important;}
+    .invoice{box-shadow:none !important;}
+    .inv-title{-webkit-text-fill-color:#111 !important;color:#111 !important;background:none !important;}
+  }
 </style>
 </head>
 <body>
