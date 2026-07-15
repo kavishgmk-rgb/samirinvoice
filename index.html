@@ -329,7 +329,7 @@
   <div id="invoiceSection">
     <div class="toolbar">
       <button type="button" class="btn btn-secondary" id="editBtn">← Edit details</button>
-      <button type="button" class="btn btn-primary" id="printBtn">Save as PDF / Print</button>
+      <button type="button" class="btn btn-primary" id="printBtn">⬇ Save as PDF</button>
       <button type="button" class="btn btn-wa" id="waBtn">Share on WhatsApp</button>
     </div>
 
@@ -749,12 +749,21 @@
     window.scrollTo(0,0);
   });
 
-  document.getElementById('printBtn').addEventListener('click', function(){
+  document.getElementById('printBtn').addEventListener('click', async function(){
+    const btn = this;
     const invNo = document.getElementById('outInvNo').textContent || document.getElementById('invNo').value || '621';
-    document.title = invNo + ' - Invoice';
-    window.print();
-    // restore title after print dialog closes
-    setTimeout(function(){ document.title = 'Invoice Generator — Samir Dasani'; }, 2000);
+    const oldLabel = btn.textContent;
+    btn.textContent = 'Saving PDF...';
+    btn.disabled = true;
+    try {
+      const pdf = await makeInvoicePdf();
+      pdf.save(invNo + ' - Invoice.pdf');
+    } catch(err){
+      alert('Could not save the PDF. Please try again.');
+    } finally {
+      btn.textContent = oldLabel;
+      btn.disabled = false;
+    }
   });
 
   function buildInvoiceMessage(inv, invNo){
@@ -783,24 +792,15 @@
     const imgData = canvas.toDataURL('image/png');
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF('p', 'mm', 'a4');
-    const margin = 10;
-    const imgW = 210 - margin * 2;
-    const imgH = canvas.height * imgW / canvas.width;
-    const pageH = 297 - margin * 2;
-    if(imgH <= pageH){
-      pdf.addImage(imgData, 'PNG', margin, margin, imgW, imgH);
-    } else {
-      let heightLeft = imgH;
-      let pos = margin;
-      pdf.addImage(imgData, 'PNG', margin, pos, imgW, imgH);
-      heightLeft -= pageH;
-      while(heightLeft > 0){
-        pdf.addPage();
-        pos = margin - (imgH - heightLeft);
-        pdf.addImage(imgData, 'PNG', margin, pos, imgW, imgH);
-        heightLeft -= pageH;
-      }
-    }
+    const pageW = 210, pageH = 297, margin = 8;
+    const maxW = pageW - margin * 2;
+    const maxH = pageH - margin * 2;
+    // scale so the whole invoice fits within one page (never spills to page 2)
+    const scale = Math.min(maxW / canvas.width, maxH / canvas.height);
+    const imgW = canvas.width * scale;
+    const imgH = canvas.height * scale;
+    const x = (pageW - imgW) / 2;
+    pdf.addImage(imgData, 'PNG', x, margin, imgW, imgH);
     return pdf;
   }
 
@@ -809,7 +809,6 @@
     const inv = lastInvoice || {};
     const invNo = inv.invNo || document.getElementById('outInvNo').textContent || '';
     const fileName = invNo + ' - Invoice.pdf';
-    const msg = buildInvoiceMessage(inv, invNo);
     const oldLabel = btn.textContent;
     btn.textContent = 'Preparing PDF...';
     btn.disabled = true;
@@ -818,15 +817,15 @@
       const blob = pdf.output('blob');
       const file = new File([blob], fileName, { type: 'application/pdf' });
       if(navigator.canShare && navigator.canShare({ files: [file] })){
-        await navigator.share({ files: [file], title: 'Invoice #' + invNo, text: msg });
+        await navigator.share({ files: [file], title: invNo + ' - Invoice' });
       } else {
-        // Desktop / unsupported: download the PDF and open WhatsApp to attach it
+        // Desktop / unsupported: download the PDF and open WhatsApp
         pdf.save(fileName);
-        window.open('https://wa.me/?text=' + encodeURIComponent(msg + '\n\n(PDF "' + fileName + '" downloaded - attach it here.)'), '_blank');
+        window.open('https://wa.me/?text=' + encodeURIComponent('Invoice #' + invNo), '_blank');
       }
     } catch(err){
       if(!(err && err.name === 'AbortError')){
-        alert('Could not build the PDF automatically. Please use "Save as PDF / Print" and attach that file in WhatsApp.');
+        alert('Could not build the PDF automatically. Please tap "Save as PDF" and attach that file in WhatsApp.');
       }
     } finally {
       btn.textContent = oldLabel;
